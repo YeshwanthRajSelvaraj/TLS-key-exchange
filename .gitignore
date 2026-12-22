@@ -25,3 +25,6 @@ desktop.ini
 
 # Gemini
 .gemini/
+
+/key.pem
+/cert.pem

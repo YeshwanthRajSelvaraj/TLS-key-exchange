@@ -28,86 +28,34 @@ A **live TLS socket demo** (`server.py` / `client.py`) ties it all together, enf
 
 ---
 
-## 🏗️ Architecture
+## Run the loopback demo
 
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                         TLS KEY EXCHANGE                            │
-│                        System Architecture                          │
-├─────────────────────────────────────────────────────────────────────┤
-│                                                                     │
-│   ┌──────────────┐                        ┌──────────────┐          │
-│   │    CLIENT     │                        │    SERVER     │          │
-│   │  (client.py)  │                        │  (server.py)  │          │
-│   └──────┬───────┘                        └──────┬───────┘          │
-│          │                                       │                  │
-│          │         TLS 1.3 Handshake             │                  │
-│          │◄─────────────────────────────────────►│                  │
-│          │                                       │                  │
-│          │  1. ClientHello (supported ciphers)   │                  │
-│          │──────────────────────────────────────►│                  │
-│          │                                       │                  │
-│          │  2. ServerHello + Certificate          │                  │
-│          │◄──────────────────────────────────────│                  │
-│          │                                       │                  │
-│          │  3. ECDHE Key Exchange (SECP256R1)    │                  │
-│          │◄─────────────────────────────────────►│                  │
-│          │                                       │                  │
-│          │  4. Derive Shared Secret (ECDH)       │                  │
-│          │        ┌─────────────┐                │                  │
-│          │        │ HKDF-SHA256 │                │                  │
-│          │        │ Session Key │                │                  │
-│          │        └─────────────┘                │                  │
-│          │                                       │                  │
-│          │  5. Encrypted Application Data        │                  │
-│          │     (AES-256-GCM)                     │                  │
-│          │◄─────────────────────────────────────►│                  │
-│          │                                       │                  │
-│   ┌──────┴───────┐                        ┌──────┴───────┐          │
-│   │  TLS Context  │                        │  TLS Context  │          │
-│   │  • Cipher:    │                        │  • cert.pem   │          │
-│   │    ECDHE+     │                        │  • key.pem    │          │
-│   │    AESGCM     │                        │  • Cipher:    │          │
-│   │  • No cert    │                        │    ECDHE+     │          │
-│   │    verify     │                        │    AESGCM     │          │
-│   │    (lab mode) │                        │               │          │
-│   └──────────────┘                        └──────────────┘          │
-│                                                                     │
-├─────────────────────────────────────────────────────────────────────┤
-│                                                                     │
-│   ┌─────────────────────────────────────────────────────────────┐   │
-│   │              STANDALONE CRYPTO DEMO (tls_ecdhe.py)          │   │
-│   ├─────────────────────────────────────────────────────────────┤   │
-│   │                                                             │   │
-│   │   Step 1        Step 2         Step 3          Step 4       │   │
-│   │  ┌────────┐   ┌──────────┐   ┌───────────┐   ┌──────────┐  │   │
-│   │  │ EC Key │──►│  ECDH    │──►│ HKDF      │──►│ AES-GCM  │  │   │
-│   │  │ Gen    │   │ Exchange │   │ Key       │   │ Encrypt/ │  │   │
-│   │  │P-256   │   │ Shared   │   │ Derivation│   │ Decrypt  │  │   │
-│   │  │        │   │ Secret   │   │ SHA-256   │   │ 256-bit  │  │   │
-│   │  └────────┘   └──────────┘   └───────────┘   └──────────┘  │   │
-│   │                                                             │   │
-│   └─────────────────────────────────────────────────────────────┘   │
-│                                                                     │
-└─────────────────────────────────────────────────────────────────────┘
+From the repository root with Python 3.11+ installed, run the following commands.
+
+```sh
+python -m venv .venv
+# Activate .venv in both terminals before continuing.
+python -m pip install -r requirements.txt
+python setup_lab.py
+python server.py
 ```
 
----
+In a second terminal run `python client.py`. The server accepts one TLS connection on 127.0.0.1:4443, replies with a greeting and exits. It is a raw socket, not an HTTP endpoint.
 
-## 📂 Project Structure
+Generate the certificate once per checkout. The client trusts the local certificate and checks its IP address. The certificate expires after seven days. Never reuse an earlier published lab key.
 
+```mermaid
+sequenceDiagram
+    participant C as client.py
+    participant S as server.py
+    C->>S: Connect to loopback port 4443
+    S-->>C: Present locally generated certificate
+    C->>C: Verify chain and IP address
+    C->>S: Encrypted greeting
+    S-->>C: Reply and close
 ```
-TLS-key-exchange/
-├── tls_ecdhe.py        # Standalone ECDHE + AES-GCM cryptographic demo
-├── server.py           # TLS 1.3 socket server (ECDHE+AESGCM enforced)
-├── client.py           # TLS 1.3 socket client
-├── cert.pem            # Self-signed X.509 certificate (lab use only)
-├── key.pem             # EC private key for the certificate
-├── requirements.txt    # Python dependencies
-└── README.md           # You are here
-```
 
----
+The separate `tls_ecdhe.py` teaching example illustrates individual operations. Python's ssl library manages the socket handshake.
 
 ## 🔬 Cryptographic Pipeline
 
@@ -161,86 +109,6 @@ nonce      = os.urandom(12)
 ciphertext = aesgcm.encrypt(nonce, plaintext, None)
 plaintext  = aesgcm.decrypt(nonce, ciphertext, None)
 ```
-
----
-
-## ⚡ Quick Start
-
-### Prerequisites
-
-- **Python 3.10+**
-- **pip**
-
-### Installation
-
-```bash
-# Clone the repository
-git clone https://github.com/YeshwanthRajSelvaraj/TLS-key-exchange.git
-cd TLS-key-exchange
-
-# Create and activate a virtual environment
-python -m venv venv
-# Windows
-venv\Scripts\activate
-# macOS / Linux
-source venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-```
-
-### Run the Standalone Crypto Demo
-
-```bash
-python tls_ecdhe.py
-```
-
-**Expected output:**
-
-```
-[+] EC keys generated
-[+] Shared secret matched: True
-[+] Session Key: <hex string>
-[+] Encrypted: <hex ciphertext>
-[+] Decrypted: Hello TLS Secure World
-```
-
-### Run the TLS Socket Demo
-
-**Terminal 1 — Start the server:**
-
-```bash
-python server.py
-```
-
-**Terminal 2 — Connect the client:**
-
-```bash
-python client.py
-```
-
-**Expected output (client):**
-
-```
-🔐 Connected to TLS server
-🔎 Cipher Used: ('TLS_AES_256_GCM_SHA384', 'TLSv1.3', 256)
-🔎 TLS Version: TLSv1.3
-📨 Server says: Hello from TLS Server
-```
-
----
-
-## 🛡️ Security Considerations
-
-| Concern | Status | Notes |
-|---------|--------|-------|
-| Perfect Forward Secrecy | ✅ | Ephemeral ECDHE keys per session |
-| Authenticated Encryption | ✅ | AES-256-GCM (AEAD) |
-| Certificate Verification | ⚠️ Lab only | Self-signed cert; client skips hostname verification |
-| Replay Protection | ✅ | Unique 96-bit random nonce per encryption |
-| Key Derivation | ✅ | HKDF-SHA256 as specified by RFC 5869 |
-
-> ⚠️ **Disclaimer:** This project is built for **educational and demonstration purposes**. The self-signed certificate and disabled hostname verification are intentional for local lab environments and must **never** be used in production.
 
 ---
 

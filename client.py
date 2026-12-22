@@ -5,11 +5,7 @@ HOST = '127.0.0.1'
 PORT = 4443
 
 def create_tls_client():
-    context = ssl.create_default_context()
-
-    # Self-signed cert (lab purpose)
-    context.check_hostname = False
-    context.verify_mode = ssl.CERT_NONE
+    context = ssl.create_default_context(cafile="cert.pem")
 
     with socket.create_connection((HOST, PORT)) as sock:
         with context.wrap_socket(sock, server_hostname=HOST) as tls_client:
