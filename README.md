@@ -131,3 +131,7 @@ This project is licensed under the **MIT License** — see the [LICENSE](LICENSE
 <p align="center">
   <sub>Built with 🔑 by <a href="https://github.com/YeshwanthRajSelvaraj">Yeshwanth Raj Selvaraj</a></sub>
 </p>
+
+---
+
+If you find this project useful, please consider giving it a ⭐ star!
